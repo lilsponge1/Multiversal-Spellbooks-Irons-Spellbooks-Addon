@@ -6,6 +6,10 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import io.redspace.ironsspellbooks.api.magic.*;
 import io.redspace.ironsspellbooks.api.spells.*;
 import io.redspace.ironsspellbooks.api.registry.*;
+import io.redspace.ironsspellbooks.api.util.Utils;
+import io.redspace.ironsspellbooks.config.ServerConfigs;
+import io.redspace.ironsspellbooks.gui.overlays.SpellSelection;
+import io.redspace.ironsspellbooks.registries.ItemRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.*;
@@ -90,7 +94,8 @@ public final class OmegaFormHarness {
                 try(var stream=OmegaFormHarness.class.getClassLoader().getResourceAsStream(path)){check("native_hud_icon_"+iconSpell.getSpellName(),stream!=null&&Arrays.equals(stream.readNBytes(8),new byte[]{(byte)137,80,78,71,13,10,26,10}));}
             }
             tapCases();
-            check("default_cost_upkeep_cooldown",spell.getManaCost(1)==200&&OmegaConfig.FORM_UPKEEP.get()==30&&spell.getSpellCooldown()==2400&&spell.getCastTime(1)==128);
+            check("default_cost_upkeep_cooldown",spell.getManaCost(1)==200&&OmegaConfig.FORM_UPKEEP.get()==25&&spell.getSpellCooldown()==2400&&spell.getCastTime(1)==128);
+            check("doubled_hover_defaults",OmegaConfig.HOVER_SPEED.get()==12&&OmegaConfig.HOVER_VERTICAL.get()==8);
             check("form_not_craftable_or_lootable",!spell.allowCrafting()&&!spell.allowLooting()&&spell.getMaxLevel()==1);
             check("no_scarf_no_form",!spell.canBeCastedBy(1,CastSource.SWORD,magic,p).isSuccess());
             check("no_form_no_rush",!OmegaManager.start(p,1,12));
@@ -107,7 +112,7 @@ public final class OmegaFormHarness {
             System.out.println("OMEGA_FORM_TEST_ACTIVATION active="+OmegaFormManager.active(p)+" mana="+magic.getMana());
             check("native_activation_charges_once",OmegaFormManager.active(p)&&magic.getMana()==800);check("native_recast_registered",magic.getPlayerRecasts().hasRecastForSpell(spell));
             check("form_status_has_no_time_cap",p.m_21124_(OmegaEffects.FORM.get()).m_267577_());
-            steps(20,0,0);check("upkeep_exact_30_per_second",Math.abs(magic.getMana()-770)<0.001);
+            steps(20,0,0);check("upkeep_exact_25_per_second",Math.abs(magic.getMana()-775)<0.001);
             check("absorption_once",p.m_6103_()==16);steps(10,0,0);check("absorption_not_refilled",p.m_6103_()==16);
             var nature=p.m_21051_(AttributeRegistry.NATURE_SPELL_POWER.get());check("nature_times_1_25",Math.abs(nature.m_22135_()-1.25)<0.001);
             check("rush_power_buffed_once",Math.abs(rush.getSpellPower(1,p)-15)<0.001);
@@ -118,7 +123,7 @@ public final class OmegaFormHarness {
             start();p.m_6853_(false);steps(2,1,1);check("single_jump_keeps_normal_gravity",!OmegaFormManager.owns(p)&&!p.m_20068_());
             float beforeToggle=magic.getMana();toggle();check("toggle_enables_flight",OmegaFormManager.owns(p)&&p.m_20068_());
             toggle();check("toggle_disables_without_ending_form",!OmegaFormManager.owns(p)&&!p.m_20068_()&&OmegaFormManager.active(p)&&p.m_6103_()==16);
-            check("toggle_keeps_upkeep_no_activation_cost",Math.abs(magic.getMana()-(beforeToggle-3))<0.001);
+            check("toggle_keeps_upkeep_no_activation_cost",Math.abs(magic.getMana()-(beforeToggle-2.5f))<0.001);
             var toggleFall=new LivingFallEvent(p,10,1);OmegaFormManager.fall(toggleFall);check("toggle_off_landing_protection",toggleFall.isCanceled());
             long toggleSession=(long)field(state(),"session");int toggleAccepted=(int)field(state(),"sequence");
             OmegaFormManager.input(p,new OmegaFormInputPacket(toggleSession,toggleAccepted,0,0,0,0,0,true));
@@ -171,6 +176,7 @@ public final class OmegaFormHarness {
             magic.getPlayerCooldowns().clearCooldowns();magic.setMana(199);OmegaFormManager.charge(p,30);spell.castSpell(level,1,p,CastSource.SWORD,false);check("mana_drop_during_charge_rejected",!OmegaFormManager.active(p)&&magic.getMana()==199);
             var flex=OmegaChargeAnimation.create(160);check("charge_knee_animation_valid",flex.isInfinite()&&flex.getPart("rightArm").bend.isEnabled()&&flex.getPart("leftArm").bend.isEnabled()&&flex.getPart("leftLeg").bend.isEnabled()&&flex.getPart("leftLeg").pitch.isEnabled());
             ritualCases(level);
+            grantedRushCases(level);
             cooldownCases(level);
             lootCases(level);
             if(failed>0)throw new AssertionError("failed="+failed+" passed="+passed);
@@ -209,6 +215,67 @@ public final class OmegaFormHarness {
         var packet=new OmegaRitualEventPacket(p.m_20148_(),14,level.m_46472_().m_135782_().toString(),6,p.m_20182_());
         var encode=OmegaRitualEventPacket.class.getDeclaredMethod("encode",OmegaRitualEventPacket.class,net.minecraft.network.FriendlyByteBuf.class);var decode=OmegaRitualEventPacket.class.getDeclaredMethod("decode",net.minecraft.network.FriendlyByteBuf.class);encode.setAccessible(true);decode.setAccessible(true);
         var buf=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());try{encode.invoke(null,packet,buf);check("ritual_event_round_trip",packet.equals(decode.invoke(null,buf)));}finally{buf.release();}
+    }
+    private List<SpellSelectionManager.SelectionOption> rushOptions(){
+        return new SpellSelectionManager(p).getAllSpells().stream()
+                .filter(option->option.spellData.getSpell()==ModSpells.OMEGA_RUSH.get()).toList();
+    }
+    private void grantedRushCases(ServerLevel level)throws Exception{
+        var rush=ModSpells.OMEGA_RUSH.get();var form=ModSpells.OMEGA_FORM.get();var magic=MagicData.getPlayerMagicData(p);
+        var selectionBefore=magic.getSyncedData().getSpellSelection();
+        var bookBefore=Utils.getPlayerSpellbookStack(p);
+        var reductions=p.m_21051_(AttributeRegistry.COOLDOWN_REDUCTION.get());double priorReduction=reductions.m_22115_();
+        boolean swordsCostMana=ServerConfigs.SWORDS_CONSUME_MANA.get();
+        try{
+            OmegaManager.abort(p);OmegaFormManager.end(p,false);equip(true);Utils.setPlayerSpellbookStack(p,ItemStack.f_41583_);
+            magic.resetCastingState();magic.getPlayerCooldowns().clearCooldowns();reductions.m_22100_(1);ServerConfigs.SWORDS_CONSUME_MANA.set(false);
+            check("no_temporary_rush_while_untransformed",rushOptions().isEmpty());
+            OmegaFormManager.charge(p,form.getEffectiveCastTime(1,p));
+            check("no_temporary_rush_during_form_ritual",state()!=null&&!OmegaFormManager.active(p)&&rushOptions().isEmpty());
+            start();
+            var granted=rushOptions();
+            var equippedBook=Utils.getPlayerSpellbookStack(p);
+            check("active_form_grants_one_rank_one_rush_without_a_book",(equippedBook==null||equippedBook.m_41619_())&&granted.size()==1&&granted.get(0).spellData.getLevel()==1);
+            var grant=granted.stream().findFirst().orElseThrow(()->new AssertionError("missing temporary Rush in the native wheel"));
+            check("temporary_rush_uses_paid_spellbook_source",grant.getCastSource()==CastSource.SPELLBOOK&&grant.getCastSource().consumesMana());
+            var formOption=new SpellSelectionManager(p).getAllSpells().stream().filter(option->option.spellData.getSpell()==form).findFirst().orElseThrow();
+            var selection=new SpellSelection(formOption.slot,formOption.slotIndex);selection.makeSelection(grant.slot,grant.slotIndex);
+            magic.getSyncedData().setSpellSelection(selection);
+            magic.setMana(rush.getManaCost(1)-1);
+            check("native_temporary_rush_rejects_insufficient_mana",!Utils.serverSideInitiateCast(p)&&!magic.isCasting());
+            magic.setMana(1000);float before=magic.getMana();
+            boolean initiated=Utils.serverSideInitiateCast(p);
+            check("native_spell_wheel_initiates_bookless_rush",initiated&&magic.isCasting()&&rush.getSpellId().equals(magic.getCastingSpellId())&&magic.getCastSource()==CastSource.SPELLBOOK);
+            if(initiated){
+                // Complete the cast the same way Iron's tick does, using the rank and source selected by its native cast entry point.
+                rush.castSpell(level,magic.getCastingSpellLevel(),p,magic.getCastSource(),true);
+                rush.onServerCastComplete(level,magic.getCastingSpellLevel(),p,magic,false);
+            }
+            var cooldown=magic.getPlayerCooldowns().getSpellCooldowns().get(rush.getSpellId());
+            check("native_granted_rush_pays_mana_and_keeps_form_cooldown",OmegaManager.owns(p)&&magic.getMana()==before-rush.getManaCost(1)&&cooldown!=null&&cooldown.getSpellCooldown()==OmegaConfig.FORM_RUSH_COOLDOWN.get()*20);
+            OmegaManager.abort(p);form.castSpell(level,1,p,CastSource.SWORD,true);
+            check("manual_dismiss_removes_temporary_rush",!OmegaFormManager.active(p)&&rushOptions().isEmpty());
+            magic.getPlayerCooldowns().clearCooldowns();
+            check("stale_grant_selection_cannot_cast_fallback_before_sync",!Utils.serverSideInitiateCast(p)&&!magic.isCasting()&&state()==null);
+            selection.makeSelection(formOption.slot,formOption.slotIndex);
+            check("server_accepts_resynced_form_selection_after_grant_disappears",new SpellSelectionManager(p).getSelectedSpellData().getSpell()==form);
+            start();
+            var book=ItemRegistry.IRON_SPELL_BOOK.get().m_7968_();
+            var container=ISpellContainer.create(2,true,true).mutableCopy();
+            container.addSpell(rush,4,false);ISpellContainer.set(book,container.toImmutable());Utils.setPlayerSpellbookStack(p,book);
+            var inscribed=rushOptions();
+            check("equipped_rank_four_rush_takes_priority_without_duplicate",inscribed.size()==1&&inscribed.get(0).spellData.getLevel()==4);
+            magic.setMana(1);steps(1,0,0);
+            magic.setMana(1000);magic.getPlayerCooldowns().clearCooldowns();
+            var afterExpiry=rushOptions();
+            check("mana_expiry_preserves_inscribed_rush_without_allowing_cast",!OmegaFormManager.active(p)&&afterExpiry.size()==1&&afterExpiry.get(0).spellData.getLevel()==4&&!rush.canBeCastedBy(4,CastSource.SPELLBOOK,magic,p).isSuccess());
+            Utils.setPlayerSpellbookStack(p,ItemStack.f_41583_);
+            check("mana_expiry_removes_grant_when_no_rush_is_equipped",rushOptions().isEmpty());
+        }finally{
+            OmegaManager.abort(p);OmegaFormManager.end(p,false);magic.resetCastingState();magic.getPlayerCooldowns().clearCooldowns();
+            Utils.setPlayerSpellbookStack(p,bookBefore==null?ItemStack.f_41583_:bookBefore);magic.getSyncedData().setSpellSelection(selectionBefore);
+            reductions.m_22100_(priorReduction);ServerConfigs.SWORDS_CONSUME_MANA.set(swordsCostMana);
+        }
     }
     private void cooldownCases(ServerLevel level)throws Exception{
         var rush=ModSpells.OMEGA_RUSH.get();var form=ModSpells.OMEGA_FORM.get();var magic=MagicData.getPlayerMagicData(p);

@@ -1,6 +1,6 @@
 # Omega Form and the Flowery Scarf
 
-Omega Rush 0.2.4 includes a reusable Flowery Scarf and a sustained Omega Form transformation to the single Multiversal Spellbooks JAR. The other combined modules retain their existing payloads and versions.
+The combined Multiversal Spellbooks JAR includes a reusable Flowery Scarf and a sustained Omega Form transformation. See [music and flight update](RELEASE-OMEGA-MUSIC.md) for the 0.2.5 changes.
 
 ## Obtain and equip
 
@@ -14,7 +14,7 @@ Naturally generated chest loot has a **0.2% chance (one in 500)**. This includes
 
 ## Activate and control
 
-Select Omega Form in the normal spell wheel and cast it. The default 6.4-second ritual lifts the player 3.5 blocks into a bent-knee power-up pose, then summons six orbiting flowers and absorbs them with finishing effects. Car-drive audio plays once at the start, with separate flower and completion cues. See [ritual details](OMEGA-RITUAL.md). Successful activation costs **200 mana**, and upkeep costs **30 mana per second** at normal TPS, whether grounded, hovering, or Rushing. Ordinary mana regeneration continues. There is no fixed Form duration.
+Select Omega Form in the normal spell wheel and cast it. The default 6.4-second ritual lifts the player 3.5 blocks into a bent-knee power-up pose, then summons six orbiting flowers and absorbs them with finishing effects. Car-drive audio plays once at the start, with separate flower and completion cues. The supplied Flower Man song starts on successful transformation, follows the caster within 20 blocks, and loops until Form ends. Use the Jukebox/Note Blocks slider and Omega presentation volume to adjust it. See [ritual details](OMEGA-RITUAL.md). Successful activation costs **200 mana**, and upkeep costs **25 mana per second** at normal TPS, whether grounded, hovering, or Rushing. Ordinary mana regeneration continues. There is no fixed Form duration.
 
 | Benefit | Default |
 |---|---|
@@ -22,7 +22,7 @@ Select Omega Form in the normal spell wheel and cast it. The default 6.4-second 
 | Absorption | Eight extra hearts, granted once per transformation |
 | Melee strength | Strength I equivalent; stronger normal Strength wins |
 | Nature spell power | Attribute multiplier ×1.25 |
-| Hover speed | Six blocks/second horizontally; four vertically |
+| Hover speed | 12 blocks/second horizontally; eight vertically |
 | Cooldown | 120 seconds starting when Form ends |
 
 Flight starts **off**. Double-tap the jump key (normally Space) within seven ticks, approximately 0.35 seconds, to toggle flight on or off. A single tap jumps normally; holding jump does not toggle repeatedly. While flight is on, hold jump to rise, sneak to descend, and use ordinary movement keys horizontally. Releasing movement settles into a hover. Toggling flight off restores normal gravity with short landing protection; the transformation, buffs, and upkeep continue. Riding, swimming, and climbing temporarily use normal movement. Hovering does not change game mode, grant creative flight permissions, or bypass collision. Ordinary spellcasting remains available; incompatible flight controllers are blocked or end Form.
@@ -30,6 +30,8 @@ Flight starts **off**. Double-tap the jump key (normally Space) within seven tic
 Cast Form again to dismiss it immediately for no additional mana. Removing the scarf, insufficient upkeep mana, death, logout, dimension changes, or clearing the Form status effect also ends it. Remaining Form-owned absorption and modifiers are removed while preserving unrelated effects. The shield does not refill through repeated updates or scarf swapping. Same-dimension teleports reset hover prediction and after-image history rather than ending the transformation.
 
 ## Omega Rush interaction
+
+When the transformation ritual finishes, **Omega Rush I appears in your normal spell wheel**. Select it and use the usual cast control; no scroll, spellbook, or hover toggle is required. The temporary option goes away when Form ends. If it was selected, the wheel returns to your previous spell if that spell is still available. If you already have Rush equipped, the wheel uses that entry and its rank instead of adding a duplicate. An inscribed Rush remains in its spellbook after Form ends.
 
 Enabled Form flight uses Rush's horizontal, arms-forward animation. This changes rendering only; hover speeds, collision, aiming, and the double-tap toggle retain their current behavior. Disabling flight restores the normal pose. The shared animation stays active while either Form hover or Rush owns movement and clears on cleanup or resource reload.
 
@@ -43,7 +45,7 @@ Form adds a cycling rainbow body tint, first-person hand tint, restrained aura, 
 
 The new `[omegaForm]` and `[floweryScarf]` sections of the existing server config expose mana, upkeep, cooldown, hover speeds, defensive values, Nature bonus, drop chances, and eligible boss IDs. `omegaRush.requireOmegaForm=true` enables the prerequisite; set it false to retain standalone Rush access. `omegaRush.omegaFormCooldownSeconds=10` controls the shorter Rush cooldown independently of the normal `cooldownSeconds`. Client `presentation.afterImages` complements the existing particle quality, rainbow overlay, flashes, and sound settings.
 
-Network protocol **4** requires the matching combined JAR on every client and the server. Replace the older combined addon and remove any separate Omega Rush JAR; the module remains inside the one combined file. Existing Rush IDs and settings remain valid.
+Omega 0.2.6 uses network protocol **5**. Install matching combined JARs on the server and clients. The existing spell IDs, saved settings, and scrolls remain valid.
 
 ## Development and verification
 
